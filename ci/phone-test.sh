@@ -14,12 +14,15 @@ trap 'shot last; adb logcat -d > shots/logcat.txt; adb shell dumpsys window wind
 tap() { # taps the first row with this exact text
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   local b
-  b=$(adb shell cat /sdcard/ui.xml | grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[.*\]' | tr -c '0-9\n' ' ')
+  b=$(adb shell cat /sdcard/ui.xml | grep -o "text=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o '\[.*\]' | tr -c '0-9\n' ' ') || true
   [ -n "$b" ] || { echo "No '$1' on screen"; shot "missing-$1"; exit 1; }
   read -r x1 y1 x2 y2 <<< "$b"
   adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 
+# The emulator's own launcher can hang after boot and cover the app. Our crashes are caught in the log below.
+adb shell settings put global hide_error_dialogs 1
+sleep 30
 adb install "$1"
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
