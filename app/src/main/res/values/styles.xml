@@ -1,0 +1,7 @@
+<resources>
+    <style name="App" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Dialog" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>
