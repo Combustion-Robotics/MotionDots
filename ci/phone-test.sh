@@ -7,6 +7,9 @@ shot() { adb exec-out screencap -p > "shots/$1.png"; }
 accel() { adb emu sensor set acceleration "$1"; }
 # Reads all output before matching: "adb | grep -q" would fail under pipefail when grep stops early.
 shows() { local out; out=$(adb shell dumpsys "${@:2}"); grep -q "$1" <<< "$out"; }
+# The emulator can be slow, so give things up to 40 s to happen.
+until_shows() { for _ in $(seq 20); do shows "$@" && return; sleep 2; done; return 1; }
+until_gone() { for _ in $(seq 20); do shows "$@" || return 0; sleep 2; done; return 1; }
 trap 'shot last; adb logcat -d > shots/logcat.txt; adb shell dumpsys window windows > shots/windows.txt' EXIT
 tap() { # taps the first row with this exact text
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
@@ -28,8 +31,7 @@ adb shell am start -W -n $PKG/.MainActivity
 sleep 3
 shot settings
 tap On
-sleep 3
-shows 'Window{.*MotionDots}' window windows || { echo 'Overlay window missing'; shot no-overlay; exit 1; }
+until_shows 'Window{.*MotionDots}' window windows || { echo 'Overlay window missing'; exit 1; }
 
 adb shell input keyevent HOME
 sleep 4
@@ -68,12 +70,10 @@ sleep 1
 adb shell input swipe 500 600 500 1900
 sleep 1
 tap Automatic
-sleep 3
+until_gone 'Window{.*MotionDots}' window windows || { echo 'Dots shown in Automatic while parked'; exit 1; }
 shows 'ServiceRecord.*OverlayService' activity services $PKG || { echo 'Service not running in Automatic'; exit 1; }
-if shows 'Window{.*MotionDots}' window windows; then echo 'Dots shown in Automatic while parked'; exit 1; fi
 tap Off
-sleep 2
-if shows 'ServiceRecord.*OverlayService' activity services $PKG; then echo 'Service still running when Off'; exit 1; fi
+until_gone 'ServiceRecord.*OverlayService' activity services $PKG || { echo 'Service still running when Off'; exit 1; }
 
 adb logcat -d > shots/logcat.txt
 if grep -A5 'FATAL EXCEPTION' shots/logcat.txt | grep $PKG; then echo 'App crashed'; exit 1; fi
