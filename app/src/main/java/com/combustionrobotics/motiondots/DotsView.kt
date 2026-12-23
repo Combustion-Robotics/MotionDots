@@ -50,9 +50,9 @@ class DotsView(
 
         for (d in f.dots) {
             if (d.alpha < 0.01f) continue
-            halo.alpha = (d.alpha * 90).toInt()
+            halo.alpha = (d.alpha * 190).toInt()
             fill.alpha = (d.alpha * 255).toInt()
-            canvas.drawCircle(d.x * dp, d.y * dp, (d.radius + 1f) * dp, halo)
+            canvas.drawCircle(d.x * dp, d.y * dp, (d.radius + 1.5f) * dp, halo)
             canvas.drawCircle(d.x * dp, d.y * dp, d.radius * dp, fill)
         }
         if (active) postInvalidateOnAnimation()
