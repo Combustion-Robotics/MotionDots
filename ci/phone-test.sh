@@ -5,6 +5,9 @@ PKG=com.combustionrobotics.motiondots
 mkdir -p shots
 shot() { adb exec-out screencap -p > "shots/$1.png"; }
 accel() { adb emu sensor set acceleration "$1"; }
+# Reads all output before matching: "adb | grep -q" would fail under pipefail when grep stops early.
+shows() { local out; out=$(adb shell dumpsys "${@:2}"); grep -q "$1" <<< "$out"; }
+trap 'shot last; adb logcat -d > shots/logcat.txt; adb shell dumpsys window windows > shots/windows.txt' EXIT
 tap() { # taps the first row with this exact text
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   local b
@@ -26,7 +29,7 @@ sleep 3
 shot settings
 tap On
 sleep 3
-adb shell dumpsys window windows | grep -q 'MotionDots' || { echo 'Overlay window missing'; shot no-overlay; exit 1; }
+shows 'Window{.*MotionDots}' window windows || { echo 'Overlay window missing'; shot no-overlay; exit 1; }
 
 adb shell input keyevent HOME
 sleep 4
@@ -66,12 +69,12 @@ adb shell input swipe 500 600 500 1900
 sleep 1
 tap Automatic
 sleep 3
-adb shell dumpsys activity services $PKG | grep -q OverlayService || { echo 'Service not running in Automatic'; exit 1; }
-if adb shell dumpsys window windows | grep -q 'Window{.*MotionDots}'; then echo 'Dots shown in Automatic while parked'; exit 1; fi
+shows 'ServiceRecord.*OverlayService' activity services $PKG || { echo 'Service not running in Automatic'; exit 1; }
+if shows 'Window{.*MotionDots}' window windows; then echo 'Dots shown in Automatic while parked'; exit 1; fi
 tap Off
 sleep 2
-if adb shell dumpsys activity services $PKG | grep -q 'ServiceRecord.*OverlayService'; then echo 'Service still running when Off'; exit 1; fi
+if shows 'ServiceRecord.*OverlayService' activity services $PKG; then echo 'Service still running when Off'; exit 1; fi
 
 adb logcat -d > shots/logcat.txt
-if grep -A5 'FATAL EXCEPTION' shots/logcat.txt | grep -q $PKG; then echo 'App crashed'; exit 1; fi
+if grep -A5 'FATAL EXCEPTION' shots/logcat.txt | grep $PKG; then echo 'App crashed'; exit 1; fi
 echo 'Phone test passed'
